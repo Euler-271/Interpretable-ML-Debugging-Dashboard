@@ -1,23 +1,33 @@
 # Interpretable ML Debugging Dashboard
 
-An interactive Streamlit dashboard for inspecting model predictions,
-attribution maps (Grad-CAM), confidence drift, and high-confidence incorrect
-predictions. Built for **debugging**, not benchmarking.
+An interactive Streamlit dashboard for inspecting model predictions, attribution maps (Grad-CAM, Saliency, Integrated Gradients), confidence drift, and performing batch analysis. Built for **interpretability and debugging**, not just benchmarking.
 
 ---
 
 ## Features
 
-- **Model Predictions** — Upload an image and get top-5 ImageNet predictions
-  from a pretrained ResNet18.
-- **Grad-CAM Attribution** — Visualise which image regions drive the model's
-  decision via Grad-CAM overlays.
-- **Confidence Drift Tracking** — Monitor rolling confidence averages,
-  variance, sudden drops and spikes across successive predictions.
-- **Debug Alerts** — Automatic flagging of high-confidence wrong predictions,
-  sudden confidence collapse, and variance spikes.
-- **Suspicious Predictions Table** — Aggregated view of all anomalous
-  predictions for quick triage.
+### 🔍 Single Image Analysis
+- **Model Predictions**: Top-5 ImageNet predictions with confidence scores.
+- **Multiple Explanations**: Visualise decision drivers using:
+  - **Grad-CAM** (Class-specific)
+  - **Saliency Maps**
+  - **Integrated Gradients**
+- **Side-by-Side View**: Compare original image vs. heatmap with an interactive **opacity slider**.
+- **Confidence Tracking**: Interactive Plotly chart monitoring confidence history and drift.
+
+### ⚔️ Model Comparison
+- **Side-by-Side Inference**: Compare predictions and Grad-CAM maps from two different models (e.g., ResNet18 vs. ResNet50) simultaneously.
+- **Disagreement Highlighting**: Automatically flags when models predict different labels.
+
+### 📦 Batch Analysis
+- **Bulk Processing**: Upload multiple images or a **ZIP archive**.
+- **Sortable Results**: Filter predictions by confidence, correctness, or label.
+- **Confusion Matrix**: Interactive heatmap showing true vs. predicted labels (requires ground truth).
+- **Embedding Visualization**: **t-SNE** scatter plot of penultimate-layer embeddings, coloured by predicted class.
+
+### ⚙️ Customization
+- **Custom Models**: Upload your own `.pt` / `.pth` checkpoints (ResNet/VGG architectures supported).
+- **Dark Mode**: Toggle between light and dark themes for comfortable debugging.
 
 ---
 
@@ -27,10 +37,10 @@ predictions. Built for **debugging**, not benchmarking.
 ml_debug_dashboard/
     backend/
         __init__.py
-        model_api.py          # ResNet18 wrapper with predict / predict_proba
-        explanations.py       # Grad-CAM generation and overlay
-        confidence_tracker.py # Rolling confidence monitoring and anomaly detection
-    app.py                    # Streamlit dashboard
+        model_api.py          # Model wrapper (ResNet/VGG), factory, embedding extraction
+        explanations.py       # Grad-CAM, Saliency, Integrated Gradients implementations
+        confidence_tracker.py # Drift monitoring, anomaly detection, confusion matrix logic
+    app.py                    # Main Streamlit application
     requirements.txt
     README.md
 ```
@@ -40,7 +50,6 @@ ml_debug_dashboard/
 ## Setup
 
 ### Prerequisites
-
 - Python 3.10+
 - pip
 
@@ -72,55 +81,12 @@ The dashboard will open in your browser at `http://localhost:8501`.
 
 ## Usage
 
-1. **Upload an image** — Use the file uploader in the left panel (JPG, PNG, or
-   WebP).
-2. **Inspect predictions** — The predicted label, confidence score, and top-5
-   predictions appear immediately.
-3. **View Grad-CAM** — The right panel shows a heatmap overlay highlighting the
-   most influential regions.
-4. **Track confidence drift** — Upload multiple images in sequence. The
-   confidence history chart tracks changes over time.
-5. **Provide ground truth** — Optionally enter the true label in the text input
-   to enable correctness tracking and anomaly detection.
-6. **Review alerts** — The bottom section flags suspicious predictions and shows
-   a filterable table.
-
----
-
-## How to Extend
-
-### Use a Different Model
-
-Edit `backend/model_api.py`:
-- Replace `models.resnet18(...)` with any `torchvision` model.
-- Update the `target_layer_name` in `explanations.py` to match the new model's
-  last convolutional layer.
-
-### Add a Time-Series Classifier
-
-Implement a second `ModelAPI` subclass that wraps a 1-D convolutional or
-recurrent model. The `predict` / `predict_proba` interface stays the same.
-
-### Custom Anomaly Rules
-
-Edit `backend/confidence_tracker.py`:
-- Adjust thresholds (`drop_threshold`, `variance_threshold`,
-  `high_conf_threshold`) in the `ConfidenceTracker` constructor.
-- Add new detection logic in `detect_anomaly()`.
-
-### Deploy
-
-For production hosting, wrap with Docker or deploy on Streamlit Community Cloud:
-
-```bash
-# Dockerfile example
-FROM python:3.11-slim
-WORKDIR /app
-COPY . .
-RUN pip install --no-cache-dir -r requirements.txt
-EXPOSE 8501
-CMD ["streamlit", "run", "app.py", "--server.port=8501", "--server.address=0.0.0.0"]
-```
+1. **Select Model**: Choose a pretrained ImageNet model (ResNet18/50, VGG16) or upload a custom checkpoint in the sidebar.
+2. **Analysis Mode**:
+   - **Single Image**: Upload one image, check explanations, and track confidence drift.
+   - **Comparison**: Select two architectures to see where they disagree.
+   - **Batch**: Upload a ZIP of images to see global metrics, confusion matrices, and embedding clusters.
+3. **Debug**: Use the "Debug Alerts" to find high-confidence wrong predictions or sudden confidence drops.
 
 ---
 
@@ -128,11 +94,11 @@ CMD ["streamlit", "run", "app.py", "--server.port=8501", "--server.address=0.0.0
 
 | Component   | Library                    |
 |-------------|----------------------------|
-| Model       | PyTorch, torchvision       |
-| Explanations| Grad-CAM (custom impl.)    |
+| Core        | PyTorch, torchvision       |
 | Dashboard   | Streamlit                  |
-| Visualisation| Matplotlib, OpenCV        |
-| Tracking    | NumPy, scikit-learn        |
+| Plotting    | Plotly, Matplotlib, Seaborn|
+| Analytics   | scikit-learn (t-SNE, CM)   |
+| Image Proc  | OpenCV, PIL                |
 
 ---
 
